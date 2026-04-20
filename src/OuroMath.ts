@@ -3,52 +3,63 @@ export class MMPNumber {
     magnitude: () => AsyncGenerator<number>;  // digit generator for exact arithmetic, e.g. [2,4,5] = 245 in given base
     precision: number; // maximum iterator steps - infinity for void/nothing (no displacement = infinite precision)
     base: number = 10;
-
+    rank: number;
     constructor(
         {
             sign,
             magnitude,
             precision,
+            rank,
         }: {
             sign: -1 | 0 | 1;
             magnitude: () => AsyncGenerator<number>;
             precision: number;
+            rank?: number;
         }
     ) {
         this.sign = sign;
         this.magnitude = magnitude;
         this.precision = precision;
+        this.rank = rank ?? (sign === 0 || precision === 0 ? 0 : 1);
     }
 
 
     async ouroboros (right: MMPNumber): Promise<MMPNumber> {
-        // oriented voids: apply promotion rules
-        if (this.sign !== 0 && right.sign !== 0) {
-            if (this.sign !== right.sign) {
-                // cross-composition: {}_- ↻ {}_+ = 1, {}_+ ↻ {}_- = -1
-                return new MMPNumber({
-                    sign: right.sign as -1 | 1,
-                    magnitude: async function*() { yield 1; },
-                    precision: 1
-                });
-            }
-            // self-composition: fixed point
-            return new MMPNumber({ sign: this.sign, magnitude: this.magnitude, precision: this.precision });
+        // signless operands (metaphysical): peek at generator to orient the void
+        if (this.sign === 0 || right.sign === 0) {
+            const leftFirst = await this.magnitude().next();
+            const rightFirst = await right.magnitude().next();
+            const leftVal = leftFirst.done ? 0 : leftFirst.value;
+            const rightVal = rightFirst.done ? 0 : rightFirst.value;
+            const sign: -1 | 0 | 1 = rightVal > leftVal ? 1 : leftVal > rightVal ? -1 : 0;
+            return new MMPNumber({
+                sign,
+                magnitude: async function*() { while(true) yield Infinity; },
+                precision: 0,
+                rank: 0
+            });
         }
 
-        // signless operands: orient by peeking at first digit
-        const leftFirst = await this.magnitude().next();
-        const rightFirst = await right.magnitude().next();
+        const maxRank = Math.max(this.rank, right.rank);
 
-        const leftVal = leftFirst.done ? 0 : leftFirst.value;
-        const rightVal = rightFirst.done ? 0 : rightFirst.value;
+        if (this.sign !== right.sign) {
+            // cross-composition: opposite orientations promote to next rank
+            // sign follows the right operand: {}_- ↻ {}_+ = +, {}_+ ↻ {}_- = -
+            return new MMPNumber({
+                sign: right.sign as -1 | 1,
+                magnitude: async function*() { yield 1; },
+                precision: 1,
+                rank: maxRank + 1
+            });
+        }
 
-        const sign: -1 | 0 | 1 = rightVal > leftVal ? 1 : leftVal > rightVal ? -1 : 0;
-
+        // self-composition: absorptive — higher rank dominates, fixed point
+        const dominant = this.rank >= right.rank ? this : right;
         return new MMPNumber({
-            sign,
-            magnitude: async function*() { while(true) yield Infinity; },
-            precision: 0
+            sign: dominant.sign,
+            magnitude: dominant.magnitude,
+            precision: dominant.precision,
+            rank: maxRank
         });
     }
     async toFloatingPoint () { 

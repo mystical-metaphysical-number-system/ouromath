@@ -132,21 +132,69 @@ describe('Ouromath', () => {
 
     })
 
-
-    
-
-
-    /*
     test('MMPNumber with finite generator', async () => {
         const mmpNumber = new MMPNumber({
             sign: 1,
             magnitude: async function*() { yield* [2, 4, 5]; },
-            precision: 3
+            precision: 3,
+            rank: 1
         });
         const result = await mmpNumber.toFloatingPoint();
         // [2,4,5] = 2*10^2 + 4*10^1 + 5*10^0 = 200 + 40 + 5 = 245
         assert.strictEqual(result, 245);
+        assert.strictEqual(mmpNumber.rank, 1);
     });
+
+    test("ouroboros unity on on unit itself gives unity", async () => {
+        const unity = new MMPNumber({
+            sign: 1,
+            magnitude: async function*() { yield 1; },
+            precision: 1,
+            rank: 1
+        });
+        const result = await unity.ouroboros(unity);
+        console.log('result', result);
+        const resultResult = await result.toFloatingPoint();
+        console.log('resultResult', resultResult);
+        assert.strictEqual(resultResult, 1);
+        assert.strictEqual(result.rank, 1);
+    });
+
+    test("negative unit on unity promotes up the number chain", async () => {
+        // the number chain is zero, natural, polynumber, multinumber, metanumber, etc
+        const negativeUnity = new MMPNumber({
+            sign: -1,
+            magnitude: async function*() { yield 1; },
+            precision: 1,
+            rank: 1
+        });
+        const unity = new MMPNumber({
+            sign: 1, 
+            magnitude: async function*() { yield 1; },
+            precision: 1,
+            rank: 1
+        });
+        const x = await negativeUnity.ouroboros(unity);
+        console.log('x', x);
+        assert.strictEqual(x.rank, 2);
+        assert.strictEqual(x.sign, 1);
+        const xResult = await x.toFloatingPoint();
+        console.log('xResult', xResult);
+        assert.strictEqual(xResult, 1);
+
+        const negativeX = await unity.ouroboros(negativeUnity);
+        console.log('negativeX', negativeX);
+        assert.strictEqual(negativeX.rank, 2);
+        assert.strictEqual(negativeX.sign, -1);
+        const negativeXResult = await negativeX.toFloatingPoint();
+        console.log('negativeXResult', negativeXResult);
+        assert.strictEqual(negativeXResult, -1);
+
+    })
+    
+
+
+    /*
 
     test("MMP Nothing - infinite precision, empty generator", async () => {
         // Nothing: no digits = no displacement = infinite precision
